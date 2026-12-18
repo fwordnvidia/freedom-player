@@ -1,0 +1,23 @@
+name: Core Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  swift-core-tests:
+    name: SwiftPM Core Build & Tests
+    runs-on: ubuntu-latest
+    container: swift:6.1
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build TVPlayerCore
+        run: swift build
+
+      - name: Run Unit Tests
+        run: swift test --enable-code-coverage

@@ -1,0 +1,86 @@
+name: TVPlayer
+options:
+  bundleIdPrefix: com.yourname
+  deploymentTarget:
+    tvOS: "18.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+
+packages:
+  MPVKit:
+    url: https://github.com/mpvkit/MPVKit.git
+    from: "1.1.0-n9.0.2"
+  AetherBridge:
+    path: Packages/AetherBridge
+
+targets:
+  TVPlayer:
+    type: application
+    platform: tvOS
+    dependencies:
+      - package: MPVKit
+        product: MPVKit-GPL
+      - package: AetherBridge
+        product: AetherBridge
+    sources:
+      - path: Sources
+      # 资源目录必须显式声明 type: file + buildPhase: resources。
+      #
+      # 只写 `- path: Assets.xcassets` 时，XcodeGen 把目录当成 group 去递归，
+      # 结果整个资产目录既没进 Resources 阶段、也没被当作单个文件引用，
+      # actool 从头到尾没执行过 —— 打出来的 .app 里没有 Assets.car，
+      # 图标一直是 tvOS 的系统占位（实测 2026-11-07 10:08 与历史各版本均为 0）。
+      # .xcassets 在工程里必须是一个「文件」引用而不是「目录组」，所以写死 type: file。
+      - path: Assets.xcassets
+        type: file
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yourname.tvplayer
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        ENABLE_PREVIEWS: YES
+        # 不设置 ASSETCATALOG_COMPILER_APPICON_NAME。
+        #
+        # 实测过三种写法，只有这一种能让图标真正进包：
+        #  · AppIcon            → actool 找不到同名 appiconset，整个图标被静默丢弃
+        #  · "App Icon & Top Shelf Image" → 同样丢弃（它按 appiconset 名去查，不是 brandassets 名）
+        #  · 不设置             → actool 自动识别 catalog 里的 brandassets，按 role 编译
+        # 判据：编译后的 Info.plist 里必须出现 TVAppIcon / CFBundleIcons，
+        # 只出现 TVTopShelfImage 就说明只编进了 Top Shelf（2026-11-07 前几版都是这样）。
+        # tvOS 不走 LaunchImage（启动图由 Info.plist 的 UILaunchScreen 描述）。
+        # 不置空的话 xcodebuild 会传 `--launch-image LaunchImage` 给 actool，
+        # 而目录里根本没有这个 set —— 实测 actool 的 compilation-results 段直接为空，
+        # 一个产物都不生成。置空即可让 actool 只处理 AppIcon。
+        ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME: ""
+        SWIFT_EMIT_LOC_STRINGS: NO
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Freedom Player
+        LSRequiresIPhoneOS: false
+        NSLocalNetworkUsageDescription: "Freedom Player needs local network access to discover and stream from your Jellyfin, Emby, WebDAV, and SMB media servers."
+        NSBonjourServices:
+          - _jellyfin._tcp
+          - _smb._tcp
+          - _webdav._tcp
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          # Allow HTTP for local LAN servers
+          NSAllowsArbitraryLoads: true
+
+# 显式声明 scheme：CI 上 `xcodebuild -scheme TVPlayer` 才能找到它。
+# 不写的话 XcodeGen 不保证生成 shared scheme（本地 Xcode 会自动建，CI 里没有那个机会）。
+schemes:
+  TVPlayer:
+    build:
+      targets:
+        TVPlayer: all
+    run:
+      config: Debug
+    archive:
+      config: Release

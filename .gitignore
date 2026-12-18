@@ -1,0 +1,31 @@
+# Build & SwiftPM artifacts
+.build/
+.swiftpm/
+Packages/*/.swiftpm/
+DerivedData/
+build/
+
+# Xcode user-specific state (keep shared project.pbxproj, schemes, and Package.resolved)
+xcuserdata/
+*.xcuserstate
+*.moved-aside
+
+# Distribution artifacts & provisioning
+*.ipa
+*.xcarchive
+*.dSYM.zip
+*.dSYM
+
+# macOS & tooling
+.DS_Store
+.venv/
+__pycache__/
+*.pyc
+
+# Local signing and credentials (never commit)
+.env
+.env.local
+.env.*.local
+
+# Local test artifacts
+*.xcresult

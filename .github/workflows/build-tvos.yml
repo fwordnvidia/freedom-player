@@ -1,0 +1,115 @@
+name: Build tvOS unsigned IPA
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core-tests:
+    name: Core unit tests
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run SwiftPM tests
+        run: swift test
+
+  build-unsigned-ipa:
+    name: Build unsigned tvOS IPA
+    needs: core-tests
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest installed Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [[ -z "$latest" ]]; then latest=/Applications/Xcode.app; fi
+          echo "Selecting $latest"
+          sudo xcode-select -s "$latest/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E 'tvOS|appletvos'
+
+      - name: Build Release-appletvos without signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project TVPlayer.xcodeproj \
+            -scheme TVPlayer \
+            -configuration Release \
+            -destination 'generic/platform=tvOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+
+      - name: Verify AetherEngine traits are enabled
+        shell: bash
+        run: |
+          set -euo pipefail
+          for trait in TrueHDObjectAudio DTSXObjectAudio DualLayerDolbyVision DolbyVisionFelCurves; do
+            if ! grep -Fq -- "-D$trait" "$RUNNER_TEMP/xcodebuild.log"; then
+              echo "Missing AetherEngine trait: $trait" >&2
+              exit 1
+            fi
+            echo "trait OK: $trait"
+          done
+
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-appletvos/TVPlayer.app"
+          test -d "$APP"
+          STAGE="$RUNNER_TEMP/ipa-stage"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/Payload"
+          cp -R "$APP" "$STAGE/Payload/TVPlayer.app"
+          (cd "$STAGE" && zip -qry "$RUNNER_TEMP/FreedomPlayer-tvOS-unsigned.ipa" Payload)
+          ls -lh "$RUNNER_TEMP/FreedomPlayer-tvOS-unsigned.ipa"
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreedomPlayer-tvOS-unsigned-ipa
+          path: ${{ runner.temp }}/FreedomPlayer-tvOS-unsigned.ipa
+          if-no-files-found: error
+
+  release:
+    name: Attach IPA to GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [core-tests, build-unsigned-ipa]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download unsigned IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: FreedomPlayer-tvOS-unsigned-ipa
+          path: dist
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          IPA="dist/FreedomPlayer-tvOS-unsigned.ipa"
+          test -f "$IPA"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$IPA" --clobber
+          else
+            gh release create "$TAG" "$IPA" --title "Freedom Player $TAG" --generate-notes
+          fi
