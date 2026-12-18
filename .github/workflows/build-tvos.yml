@@ -39,6 +39,19 @@ jobs:
           xcodebuild -version
           xcodebuild -showsdks | grep -E 'tvOS|appletvos'
 
+      - name: Resolve Swift packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -resolvePackageDependencies \
+            -project TVPlayer.xcodeproj \
+            -scheme TVPlayer \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData"
+
+      - name: Apply AetherEngine type-check workaround
+        shell: bash
+        run: ./scripts/patch-aetherengine.sh "$RUNNER_TEMP/DerivedData"
+
       - name: Build Release-appletvos without signing
         shell: bash
         run: |
@@ -52,7 +65,6 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -solver-expression-time-threshold=100000' \
             build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
 
       - name: Verify AetherEngine traits are enabled

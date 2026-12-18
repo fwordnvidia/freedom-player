@@ -150,6 +150,10 @@ xcodebuild -project TVPlayer.xcodeproj -scheme TVPlayer \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
+#### Xcode 26.6 构建兼容补丁
+
+GitHub Actions 与 `scripts/install-tvos.sh` 会在构建前应用 `patches/aetherengine-7.83.1-typecheck.patch`，把 AetherEngine 诊断辅助代码中的一条过长表达式拆成等价写法，避免 Swift 类型检查超时。补丁不改变播放路径或运行时行为。
+
 #### 诊断构建（必须保留四个 AetherEngine package traits）
 
 需要启用 `FP_DIAG_STDOUT` / `FP_SIMULATE_MACHINE` 等 `#if DEBUG` 钩子时，**必须把 `-DDEBUG` 追加到 `OTHER_SWIFT_FLAGS`**，不要覆盖 `SWIFT_ACTIVE_COMPILATION_CONDITIONS`：
@@ -318,6 +322,10 @@ xcodebuild -project TVPlayer.xcodeproj -scheme TVPlayer \
   -derivedDataPath build/DerivedData \
   CODE_SIGNING_ALLOWED=NO build
 ```
+
+#### Xcode 26.6 build compatibility patch
+
+GitHub Actions and `scripts/install-tvos.sh` apply `patches/aetherengine-7.83.1-typecheck.patch` before building. The patch splits a long diagnostic-helper expression in AetherEngine into equivalent statements to avoid a Swift type-check timeout. It does not change playback behavior.
 
 #### Diagnostic builds (keep AetherEngine package traits)
 

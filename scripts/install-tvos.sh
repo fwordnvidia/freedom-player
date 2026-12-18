@@ -53,6 +53,15 @@ done
 mkdir -p "$DERIVED_DATA"
 BUILD_LOG="$DERIVED_DATA/xcodebuild.log"
 
+echo "==> Resolving Swift packages"
+xcodebuild \
+  -resolvePackageDependencies \
+  -project TVPlayer.xcodeproj \
+  -scheme TVPlayer \
+  -derivedDataPath "$DERIVED_DATA" >/dev/null
+
+"$SCRIPT_DIR/patch-aetherengine.sh" "$DERIVED_DATA"
+
 echo "==> Building Release-appletvos (team=$TEAM_ID, bundle=$BUNDLE_ID)"
 set -o pipefail
 xcodebuild \
