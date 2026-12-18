@@ -52,6 +52,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -solver-expression-time-threshold=100000' \
             build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
 
       - name: Verify AetherEngine traits are enabled
