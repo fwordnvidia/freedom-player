@@ -1,11 +1,14 @@
 --- a/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift
 +++ b/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift
-@@ -402,8 +402,16 @@
+@@ -402,12 +402,28 @@
              zeros = byte == 0 ? zeros + 1 : 0
          }
          rbsp.removeAll()
 -        let nals: [[UInt8]] = [[35 << 1, 1, 0x50], sei]
 -            + (0 ..< 4).map { i in [19 << 1, 1] + (0 ..< sliceBytes / 4).map { UInt8(0x11 &+ UInt8(truncatingIfNeeded: $0 &* 7 &+ i)) | 1 } }
+-        return nals.flatMap { nal in
+-            [UInt8(nal.count >> 24 & 0xFF), UInt8(nal.count >> 16 & 0xFF), UInt8(nal.count >> 8 & 0xFF),
+-             UInt8(nal.count & 0xFF)] + nal
 +        let sliceUnits: [[UInt8]] = (0 ..< 4).map { i in
 +            var unit: [UInt8] = [19 << 1, 1]
 +            unit.reserveCapacity(2 + sliceBytes / 4)
@@ -16,6 +19,18 @@
 +            return unit
 +        }
 +        let nals: [[UInt8]] = [[35 << 1, 1, 0x50], sei] + sliceUnits
-         return nals.flatMap { nal in
-             [UInt8(nal.count >> 24 & 0xFF), UInt8(nal.count >> 16 & 0xFF), UInt8(nal.count >> 8 & 0xFF),
-              UInt8(nal.count & 0xFF)] + nal
++
++        var output: [UInt8] = []
++        output.reserveCapacity(nals.reduce(0) { $0 + $1.count + 4 })
++        for nal in nals {
++            let length = nal.count
++            output.append(UInt8((length >> 24) & 0xFF))
++            output.append(UInt8((length >> 16) & 0xFF))
++            output.append(UInt8((length >> 8) & 0xFF))
++            output.append(UInt8(length & 0xFF))
++            output.append(contentsOf: nal)
+         }
++        return output
+     }
+ 
+     private static func deviceName() -> String {
