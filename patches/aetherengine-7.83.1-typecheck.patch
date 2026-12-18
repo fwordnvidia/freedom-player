@@ -1,6 +1,34 @@
 --- a/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift
 +++ b/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift
-@@ -402,12 +402,28 @@
+@@ -295,15 +295,23 @@
+         let result = time(name) {
+             if let times = try? stage.process(frame) { steps.append(times) } else { failures += 1 }
+         }
+-        func median(_ key: KeyPath<FrameUpscaler.StageTimes, Double>) -> Double {
+-            let sorted = steps.map { $0[keyPath: key] }.sorted()
++        var mlSamples: [Double] = []
++        var edgeSamples: [Double] = []
++        var gpuSamples: [Double] = []
++        for step in steps {
++            mlSamples.append(step.ml)
++            edgeSamples.append(step.edge)
++            gpuSamples.append(step.metalGPU)
++        }
++        func median(_ values: [Double]) -> Double {
++            let sorted = values.sorted()
+             return sorted.isEmpty ? 0 : sorted[sorted.count / 2] * 1000
+         }
+         var note = Self.describe(stage.plan)
+         if stage.plan.mlScale != nil {
+-            note += String(format: "; ML median %.0f us; edge median %.0f us", median(\.ml), median(\.edge))
++            note += String(format: "; ML median %.0f us; edge median %.0f us", median(mlSamples), median(edgeSamples))
+         }
+-        note += String(format: "; GPU median %.0f us", median(\.metalGPU))
++        note += String(format: "; GPU median %.0f us", median(gpuSamples))
+         if failures > 0 { note += "; \(failures) frames failed" }
+         return PerFrameBenchmarkResult(
+             name: result.name, iterations: result.iterations, minMicroseconds: result.minMicroseconds,
+@@ -402,12 +410,28 @@
              zeros = byte == 0 ? zeros + 1 : 0
          }
          rbsp.removeAll()
@@ -17,7 +45,7 @@
 +                unit.append((0x11 &+ value) | 1)
 +            }
 +            return unit
-+        }
+         }
 +        let nals: [[UInt8]] = [[35 << 1, 1, 0x50], sei] + sliceUnits
 +
 +        var output: [UInt8] = []
@@ -29,7 +57,7 @@
 +            output.append(UInt8((length >> 8) & 0xFF))
 +            output.append(UInt8(length & 0xFF))
 +            output.append(contentsOf: nal)
-         }
++        }
 +        return output
      }
  
